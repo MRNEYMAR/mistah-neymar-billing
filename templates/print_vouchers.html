@@ -1,0 +1,35 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mistah Neymar Billing - Printable Vouchers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print { .no-print { display: none; } body { background: white; color: black; } }
+  </style>
+</head>
+<body class="bg-slate-100 p-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="no-print flex justify-between items-center mb-6">
+      <a href="/" class="text-blue-700 font-medium">&larr; Back to Dashboard</a>
+      <button onclick="window.print()" class="bg-slate-900 text-white px-4 py-2 rounded font-medium">Print Vouchers</button>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+      {% for v in vouchers %}
+      <div class="bg-white border-2 border-dashed border-slate-400 rounded-lg p-4 text-center">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Mistah Neymar Billing</div>
+        <div class="text-sm font-semibold text-slate-800 mt-1">{{ v.plan_name }}</div>
+        <div class="my-3 py-2 bg-slate-100 rounded font-mono text-lg font-bold tracking-widest text-slate-900">{{ v.username }}</div>
+        <div class="flex justify-between text-xs text-slate-600">
+          <span>Speed: {{ v.speed_limit }}</span>
+          <span>{{ v.duration_label }}</span>
+        </div>
+        <div class="mt-2 text-xs font-bold text-emerald-700">KES {{ v.price }}</div>
+      </div>
+      {% else %}
+      <p class="col-span-4 text-center text-slate-500">No vouchers found.</p>
+      {% endfor %}
+    </div>
+  </div>
+</body>
+</html>

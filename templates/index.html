@@ -1,0 +1,256 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mistah Neymar Billing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6">
+  <div class="max-w-7xl mx-auto space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-white">Mistah Neymar Billing</h1>
+        <p class="text-sm text-slate-400">Multi-Router MikroTik Hotspot & PPPoE Billing System</p>
+      </div>
+      <div class="flex flex-wrap gap-3 text-sm items-center">
+        <span class="bg-slate-800 px-3 py-1.5 rounded">Routers: <b>{{ routers|length }}</b></span>
+        <span class="bg-slate-800 px-3 py-1.5 rounded">Plans: <b>{{ plans|length }}</b></span>
+        <span class="bg-slate-800 px-3 py-1.5 rounded">Users: <b>{{ accounts|length }}</b></span>
+        <span class="bg-emerald-900/60 border border-emerald-700 text-emerald-200 px-3 py-1.5 rounded">Sales: <b>KES {{ "%.2f"|format(total_revenue) }}</b></span>
+        <a href="/admin" class="bg-purple-700 hover:bg-purple-600 text-white px-3 py-1.5 rounded font-medium">Admin</a> <a href="/vouchers/print" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded font-medium">Print Vouchers</a> <a href="/logout" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded font-medium">Logout ({{ owner_name }})</a>
+      </div>
+    </header>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2">
+          {% for category, msg in messages %}
+            <div class="px-4 py-3 rounded text-sm {% if category == 'success' %}bg-emerald-900/60 border border-emerald-700 text-emerald-200{% else %}bg-red-900/60 border border-red-700 text-red-200{% endif %}">
+              {{ msg }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <!-- 1. Add Router -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="font-semibold text-base mb-3">1. Add Router</h2>
+        <form method="post" action="/routers/add" class="space-y-2.5 text-sm">
+          <input name="name" required placeholder="Name (e.g. RB960 Main)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="host" required placeholder="IP / Host (e.g. 192.168.88.1)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="api_port" value="8728" required placeholder="API Port" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="username" required placeholder="API User (mikrobill)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="password" type="password" required placeholder="API Password" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <button class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 rounded">Save Router</button>
+        </form>
+      </section>
+
+      <!-- 2. Create Plan -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="font-semibold text-base mb-3">2. Create Plan</h2>
+        <form method="post" action="/plans/add" class="space-y-2.5 text-sm">
+          <input name="name" required placeholder="Plan Name (e.g. 1 Hour 5M)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <select name="service_type" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="hotspot">Hotspot</option>
+            <option value="pppoe">PPPoE</option>
+          </select>
+          <input name="speed_limit" required placeholder="Speed (e.g. 2M/5M)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="duration_label" required placeholder="Duration (1h, 1d, 30d)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="price" type="number" step="0.01" required placeholder="Price (KES)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="mikrotik_profile" value="default" placeholder="MikroTik Profile" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <button class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 rounded">Save Plan</button>
+        </form>
+      </section>
+
+      <!-- 3. Single User -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="font-semibold text-base mb-3">3. Add Single User</h2>
+        <form method="post" action="/accounts/add" class="space-y-2.5 text-sm">
+          <select name="router_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Router --</option>
+            {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+          </select>
+          <select name="plan_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Plan --</option>
+            {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} [{{ p.service_type|upper }}]</option>{% endfor %}
+          </select>
+          <input name="username" required placeholder="Username" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="password" required placeholder="Password" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <label class="flex items-center gap-2 text-slate-300 text-xs">
+            <input type="checkbox" name="push_now" checked> Push to MikroTik now
+          </label>
+          <button class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded">Create User</button>
+        </form>
+      </section>
+
+      <!-- 4. Batch Vouchers -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="font-semibold text-base mb-3">4. Batch Vouchers</h2>
+        <form method="post" action="/vouchers/generate" class="space-y-2.5 text-sm">
+          <select name="router_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Router --</option>
+            {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+          </select>
+          <select name="plan_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Plan --</option>
+            {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} (KES {{ p.price }})</option>{% endfor %}
+          </select>
+          <input name="prefix" value="MN-" placeholder="Prefix (e.g. MN-)" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <input name="quantity" type="number" min="1" max="100" value="10" required placeholder="Quantity" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+          <label class="flex items-center gap-2 text-slate-300 text-xs">
+            <input type="checkbox" name="push_now" checked> Push to MikroTik now
+          </label>
+          <button class="w-full bg-amber-600 hover:bg-amber-500 text-white font-medium py-2 rounded">Generate & Print</button>
+        </form>
+      </section>
+    </div>
+
+    
+    <!-- M-Pesa STK Push Trigger -->
+    <section class="bg-slate-900 border border-emerald-800/70 rounded-xl p-5">
+      <h2 class="font-semibold text-lg mb-3 text-emerald-300">Send M-Pesa STK Push</h2>
+      <form method="post" action="/payments/stk" class="grid md:grid-cols-4 gap-3 text-sm items-end">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Router</label>
+          <select name="router_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Router --</option>
+            {% for r in routers %}<option value="{{ r.id }}">{{ r.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Plan</label>
+          <select name="plan_id" required class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+            <option value="">-- Select Plan --</option>
+            {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} (KES {{ p.price }})</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">M-Pesa Phone</label>
+          <input name="phone" required placeholder="07XXXXXXXX or 2547XXXXXXXX" class="w-full bg-slate-800 border border-slate-700 rounded px-3 py-2">
+        </div>
+        <div>
+          <button class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 px-4 rounded">Send STK Prompt</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Routers Table -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <h2 class="font-semibold text-lg mb-3">Managed Routers</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr><th class="py-2">Name</th><th class="py-2">Host</th><th class="py-2">Port</th><th class="py-2">User</th><th class="py-2 text-right">Action</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for r in routers %}
+            <tr>
+              <td class="py-2 font-medium">{{ r.name }}</td>
+              <td class="py-2 text-slate-300">{{ r.host }}</td>
+              <td class="py-2 text-slate-300">{{ r.api_port }}</td>
+              <td class="py-2 text-slate-300">{{ r.username }}</td>
+              <td class="py-2 text-right">
+                <form method="post" action="/routers/test/{{ r.id }}" class="inline">
+                  <button class="bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs">Test Connection</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="py-3 text-slate-500">No routers added yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Accounts Table -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <h2 class="font-semibold text-lg mb-3">Recent Accounts / Vouchers</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2">Username</th>
+              <th class="py-2">Type</th>
+              <th class="py-2">Router</th>
+              <th class="py-2">Plan</th>
+              <th class="py-2">Price</th>
+              <th class="py-2 text-right">Controls</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for a in accounts %}
+            <tr>
+              <td class="py-2 font-mono font-semibold text-white">{{ a.username }}</td>
+              <td class="py-2 uppercase text-xs">{{ a.service_type }}</td>
+              <td class="py-2">{{ a.router_name }}</td>
+              <td class="py-2">{{ a.plan_name }} ({{ a.duration_label }})</td>
+              <td class="py-2">KES {{ a.price }}</td>
+              <td class="py-2 text-right space-x-1">
+                <form method="post" action="/accounts/disconnect/{{ a.id }}" class="inline">
+                  <button class="bg-amber-700 hover:bg-amber-600 px-2.5 py-1 rounded text-xs">Kick</button>
+                </form>
+                <form method="post" action="/accounts/delete/{{ a.id }}" class="inline" onsubmit="return confirm('Delete {{ a.username }} from DB and MikroTik?');">
+                  <button class="bg-red-700 hover:bg-red-600 px-2.5 py-1 rounded text-xs">Delete</button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="py-3 text-slate-500">No accounts created yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  
+    <!-- Recent M-Pesa Payments Table -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <h2 class="font-semibold text-lg mb-3">Recent M-Pesa Payments</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2">Ref</th>
+              <th class="py-2">Phone</th>
+              <th class="py-2">Router</th>
+              <th class="py-2">Plan</th>
+              <th class="py-2">Amount</th>
+              <th class="py-2">Receipt</th>
+              <th class="py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            {% for pay in payments %}
+            <tr>
+              <td class="py-2 font-mono font-semibold text-white">{{ pay.account_ref }}</td>
+              <td class="py-2 text-slate-300">{{ pay.phone }}</td>
+              <td class="py-2">{{ pay.router_name }}</td>
+              <td class="py-2">{{ pay.plan_name }}</td>
+              <td class="py-2">KES {{ pay.amount }}</td>
+              <td class="py-2 font-mono text-xs text-slate-300">{{ pay.mpesa_receipt or '-' }}</td>
+              <td class="py-2">
+                {% if pay.status == 'paid' %}
+                  <span class="bg-emerald-900/60 text-emerald-300 px-2 py-0.5 rounded text-xs">Paid</span>
+                {% elif pay.status == 'pending' %}
+                  <span class="bg-amber-900/60 text-amber-300 px-2 py-0.5 rounded text-xs">Pending</span>
+                {% else %}
+                  <span class="bg-red-900/60 text-red-300 px-2 py-0.5 rounded text-xs">Failed</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="py-3 text-slate-500">No M-Pesa payments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+</body>
+</html>
+
+
