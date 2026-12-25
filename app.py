@@ -1,3 +1,4 @@
+import os
 ﻿import random
 import string
 from functools import wraps
@@ -8,7 +9,7 @@ import mikrotik_service
 import mpesa_service
 
 app = Flask(__name__)
-app.secret_key = "mistah-neymar-billing-secret-change-in-production"
+app.secret_key = os.getenv("SECRET_KEY", "mistah-neymar-billing-dev-secret-change-me")
 
 db.init_db()
 
